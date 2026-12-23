@@ -1,0 +1,35 @@
+# Hybrid Search
+
+Searches your notes by exact words and by meaning, then combines both rankings.
+
+Runs on your own computer with a free local model. No API key, no paid service.
+
+## Set up
+
+Install [Ollama](https://ollama.com) and Python 3.11 or newer, then:
+
+```
+ollama create local-ai -f Modelfile
+ollama pull nomic-embed-text
+pip install -r requirements.txt
+```
+
+## Use it
+
+```
+python search.py ./notes "how do I reset the router"
+```
+
+## How it works
+
+1. Files are split into paragraphs, and each is turned into a vector by a local model.
+2. **BM25**, written from scratch here, finds exact words, names and codes.
+3. **Vector search** finds the same idea in different words.
+4. **Reciprocal rank fusion** merges the two lists by position.
+
+## Limits
+
+- Built for a folder of notes, not millions of documents: every passage is compared.
+- It writes a cache file, `.search-cache.json`, in the folder you search.
+- The automated tests (`pytest`) use a stand-in for the model. Answer quality with a real model
+  has not been measured.

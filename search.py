@@ -1,0 +1,97 @@
+"""Usage: python search.py FOLDER "your question" """
+import hashlib
+import json
+import math
+import re
+import sys
+from collections import Counter
+from pathlib import Path
+
+from llm import embed, run_cli
+
+
+def words(text: str) -> list[str]:
+    return re.findall(r"\w+", text.lower())
+
+
+class BM25:
+    """Classic keyword ranking: rare words count more, long passages count less."""
+
+    def __init__(self, texts: list[str], k1: float = 1.5, b: float = 0.75):
+        self.docs = [Counter(words(t)) for t in texts]
+        self.lengths = [sum(d.values()) for d in self.docs]
+        self.average = sum(self.lengths) / len(texts) or 1
+        self.df = Counter(w for d in self.docs for w in d)
+        self.k1, self.b = k1, b
+
+    def scores(self, query: str) -> list[float]:
+        n, result = len(self.docs), []
+        for doc, length in zip(self.docs, self.lengths):
+            score = 0.0
+            for w in set(words(query)):
+                tf = doc[w]
+                if tf:
+                    idf = math.log(1 + (n - self.df[w] + 0.5) / (self.df[w] + 0.5))
+                    score += idf * tf * (self.k1 + 1) / (tf + self.k1 * (1 - self.b + self.b * length / self.average))
+            result.append(score)
+        return result
+
+
+def cosine(a: list[float], b: list[float]) -> float:
+    size = math.hypot(*a) * math.hypot(*b)
+    return sum(x * y for x, y in zip(a, b)) / size if size else 0.0
+
+
+def ranking(scores: list[float], minimum: float = float("-inf")) -> list[int]:
+    return [i for i in sorted(range(len(scores)), key=lambda i: -scores[i]) if scores[i] > minimum]
+
+
+def fuse(rankings: list[list[int]], k: int = 60) -> list[int]:
+    """Reciprocal rank fusion: uses positions only, so the two kinds of score need not be comparable."""
+    total = Counter()
+    for order in rankings:
+        for position, item in enumerate(order, 1):
+            total[item] += 1 / (k + position)
+    return [item for item, _ in total.most_common()]
+
+
+def search(texts: list[str], vectors: list[list[float]], query: str, query_vector: list[float], top: int = 5) -> list[int]:
+    by_word = ranking(BM25(texts).scores(query), minimum=0)
+    by_meaning = ranking([cosine(v, query_vector) for v in vectors])
+    return fuse([by_word, by_meaning])[:top]
+
+
+def load(folder: Path) -> list[tuple[str, str]]:
+    """Every paragraph of every .txt and .md file, with its file name."""
+    return [(str(path.relative_to(folder)), " ".join(part.split()))
+            for path in sorted(folder.rglob("*")) if path.suffix in (".txt", ".md") and path.is_file()
+            for part in re.split(r"\n\s*\n", path.read_text(encoding="utf-8", errors="replace")) if part.strip()]
+
+
+def embed_with_cache(texts: list[str], cache_file: Path) -> list[list[float]]:
+    """Unchanged paragraphs are not embedded again."""
+    cache = json.loads(cache_file.read_text()) if cache_file.exists() else {}
+    keys = [hashlib.sha256(t.encode()).hexdigest() for t in texts]
+    missing = list({k: t for k, t in zip(keys, texts) if k not in cache}.items())
+    for i in range(0, len(missing), 50):
+        batch = missing[i:i + 50]
+        cache.update(zip((k for k, _ in batch), embed(["search_document: " + t for _, t in batch])))
+    cache_file.write_text(json.dumps({k: cache[k] for k in set(keys)}))
+    return [cache[k] for k in keys]
+
+
+def main():
+    if len(sys.argv) != 3:
+        sys.exit(__doc__)
+    folder, query = Path(sys.argv[1]), sys.argv[2]
+    passages = load(folder)
+    if not passages:
+        raise ValueError("No .txt or .md files with text were found there.")
+    texts = [t for _, t in passages]
+    vectors = embed_with_cache(texts, folder / ".search-cache.json")
+    for rank, i in enumerate(search(texts, vectors, query, embed(["search_query: " + query])[0]), 1):
+        print(f"{rank}. {passages[i][0]}\n   {texts[i][:300]}\n")
+
+
+if __name__ == "__main__":
+    run_cli(main)
