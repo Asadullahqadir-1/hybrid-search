@@ -7,7 +7,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from llm import embed, run_cli
+from llm import embed, embed_model, run_cli
 
 
 def words(text: str) -> list[str]:
@@ -71,7 +71,8 @@ def load(folder: Path) -> list[tuple[str, str]]:
 def embed_with_cache(texts: list[str], cache_file: Path) -> list[list[float]]:
     """Unchanged paragraphs are not embedded again."""
     cache = json.loads(cache_file.read_text()) if cache_file.exists() else {}
-    keys = [hashlib.sha256(t.encode()).hexdigest() for t in texts]
+    # Vectors from different models cannot be compared, so the model is part of the key.
+    keys = [hashlib.sha256(f"{embed_model()}\0{t}".encode()).hexdigest() for t in texts]
     missing = list({k: t for k, t in zip(keys, texts) if k not in cache}.items())
     for i in range(0, len(missing), 50):
         batch = missing[i:i + 50]

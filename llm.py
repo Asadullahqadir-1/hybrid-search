@@ -42,11 +42,14 @@ def ask_json(system: str, user, shape: type[BaseModel], attempts: int = 2):
                 raise RuntimeError("The model did not reply in the expected format. Try again.") from None
 
 
+def embed_model() -> str:
+    return os.getenv("OLLAMA_EMBED_MODEL") or "nomic-embed-text"
+
+
 def embed(texts: list[str]) -> list[list[float]]:
     """Turn texts into vectors, so that similar meanings are close together."""
-    model = os.getenv("OLLAMA_EMBED_MODEL") or "nomic-embed-text"
     settings()  # refuses anything that is not local
-    return [d.embedding for d in _client().embeddings.create(model=model, input=texts).data]
+    return [d.embedding for d in _client().embeddings.create(model=embed_model(), input=texts).data]
 
 
 def run_cli(main) -> None:

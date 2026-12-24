@@ -28,3 +28,12 @@ def test_load_and_cache(tmp_path, monkeypatch):
     embed_with_cache(["x", "y"], cache)
     embed_with_cache(["x", "y", "z"], cache)
     assert calls == [2, 1]
+
+
+def test_changing_the_embedding_model_does_not_reuse_old_vectors(tmp_path, monkeypatch):
+    cache = tmp_path / "c.json"
+    monkeypatch.setattr(app, "embed", lambda t: [[1.0, 2.0]] * len(t))
+    embed_with_cache(["x"], cache)
+    monkeypatch.setenv("OLLAMA_EMBED_MODEL", "another-model")
+    monkeypatch.setattr(app, "embed", lambda t: [[3.0, 4.0, 5.0]] * len(t))
+    assert embed_with_cache(["x"], cache) == [[3.0, 4.0, 5.0]]
