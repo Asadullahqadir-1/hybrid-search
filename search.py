@@ -2,6 +2,7 @@
 import hashlib
 import json
 import math
+import os
 import re
 import sys
 from collections import Counter
@@ -70,14 +71,20 @@ def load(folder: Path) -> list[tuple[str, str]]:
 
 def embed_with_cache(texts: list[str], cache_file: Path) -> list[list[float]]:
     """Unchanged paragraphs are not embedded again."""
-    cache = json.loads(cache_file.read_text()) if cache_file.exists() else {}
+    try:
+        cache = json.loads(cache_file.read_text())
+    except (FileNotFoundError, ValueError):
+        cache = {}  # missing or damaged: the vectors can always be made again
     # Vectors from different models cannot be compared, so the model is part of the key.
     keys = [hashlib.sha256(f"{embed_model()}\0{t}".encode()).hexdigest() for t in texts]
     missing = list({k: t for k, t in zip(keys, texts) if k not in cache}.items())
     for i in range(0, len(missing), 50):
         batch = missing[i:i + 50]
         cache.update(zip((k for k, _ in batch), embed(["search_document: " + t for _, t in batch])))
-    cache_file.write_text(json.dumps({k: cache[k] for k in set(keys)}))
+    # Write a new file, then swap it in, so stopping halfway cannot damage the old one
+    new = cache_file.with_suffix(".tmp")
+    new.write_text(json.dumps({k: cache[k] for k in set(keys)}))
+    os.replace(new, cache_file)
     return [cache[k] for k in keys]
 
 

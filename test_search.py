@@ -1,3 +1,5 @@
+import pytest
+
 import search as app
 from search import BM25, embed_with_cache, fuse, load, search
 
@@ -37,3 +39,13 @@ def test_changing_the_embedding_model_does_not_reuse_old_vectors(tmp_path, monke
     monkeypatch.setenv("OLLAMA_EMBED_MODEL", "another-model")
     monkeypatch.setattr(app, "embed", lambda t: [[3.0, 4.0, 5.0]] * len(t))
     assert embed_with_cache(["x"], cache) == [[3.0, 4.0, 5.0]]
+
+
+def test_a_damaged_cache_is_rebuilt(tmp_path, monkeypatch):
+    monkeypatch.setattr(app, "embed", lambda t: [[1.0]] * len(t))
+    cache = tmp_path / "c.json"
+    cache.write_text('{"half a fi')
+    assert embed_with_cache(["x"], cache) == [[1.0]]
+    monkeypatch.setattr(app, "embed", lambda t: pytest.fail("the cache should be used"))
+    assert embed_with_cache(["x"], cache) == [[1.0]]
+    assert [f.name for f in tmp_path.iterdir()] == ["c.json"]
