@@ -1,4 +1,5 @@
-"""Usage: python search.py FOLDER "your question" [--top 10]"""
+"""Usage: python search.py FOLDER "your question" [--top 10] [--words]
+--words searches by keywords only: quick, and it needs no model."""
 import hashlib
 import json
 import math
@@ -106,7 +107,8 @@ def embed_with_cache(texts: list[str], cache_file: Path) -> list[list[float]]:
 
 
 def main():
-    args = sys.argv[1:]
+    by_words_only = "--words" in sys.argv[2:]
+    args = [a for a in sys.argv[1:] if a != "--words"]
     if len(args) not in (2, 4) or (len(args) == 4 and args[2] != "--top"):
         sys.exit(__doc__)
     folder, query, top = Path(args[0]), args[1], args[3] if len(args) == 4 else "5"
@@ -118,8 +120,14 @@ def main():
     if not passages:
         raise ValueError("No .txt or .md files with text were found there.")
     texts = [t for _, t in passages]
-    vectors = embed_with_cache(texts, folder / ".search-cache.json")
-    for rank, i in enumerate(search(texts, vectors, query, embed(["search_query: " + query])[0], int(top)), 1):
+    if by_words_only:
+        found = ranking(BM25(texts).scores(query), minimum=0)[:int(top)]
+    else:
+        vectors = embed_with_cache(texts, folder / ".search-cache.json")
+        found = search(texts, vectors, query, embed(["search_query: " + query])[0], int(top))
+    if not found:
+        print("Nothing found. Try other words.")
+    for rank, i in enumerate(found, 1):
         print(f"{rank}. {passages[i][0]}\n   {texts[i][:300]}\n")
 
 

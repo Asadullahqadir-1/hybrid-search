@@ -17,6 +17,8 @@ pip install -r requirements.txt
 ## Use it
 
 ```
+python search.py example-notes "error E-204" --words      # keywords only, no model needed
+python search.py example-notes "my internet is slow"
 python search.py ./notes "how do I reset the router"
 python search.py ./notes "how do I reset the router" --top 10
 ```

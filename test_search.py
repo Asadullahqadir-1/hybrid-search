@@ -73,3 +73,17 @@ def test_top_sets_the_number_of_results(tmp_path, monkeypatch, capsys):
 def test_a_heading_is_kept_with_the_text_below_it(tmp_path):
     (tmp_path / "a.md").write_text("# Router\n\nHold the\nbutton.\n\nWait.")
     assert load(tmp_path) == [("a.md", "# Router Hold the button."), ("a.md", "Wait.")]
+
+
+def test_words_only_needs_no_model(tmp_path, monkeypatch, capsys):
+    import search as app
+    (tmp_path / "a.md").write_text("Hold the reset button.\n\nFeed the cat.", encoding="utf-8")
+    for name in ("embed", "embed_with_cache"):
+        monkeypatch.setattr(app, name, lambda *a: (_ for _ in ()).throw(AssertionError("the model was called")))
+    monkeypatch.setattr("sys.argv", ["search.py", str(tmp_path), "reset", "--words"])
+    app.main()
+    out = capsys.readouterr().out
+    assert "reset button" in out and "cat" not in out and not (tmp_path / ".search-cache.json").exists()
+    monkeypatch.setattr("sys.argv", ["search.py", str(tmp_path), "zebra", "--words"])
+    app.main()
+    assert "Nothing found" in capsys.readouterr().out
