@@ -56,3 +56,15 @@ def test_hidden_and_downloaded_folders_are_not_searched(tmp_path):
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / name).write_text("text")
     assert sorted(name for name, _ in load(tmp_path)) == ["MORE.TXT", "notes.md"]
+
+
+def test_top_sets_the_number_of_results(tmp_path, monkeypatch, capsys):
+    (tmp_path / "a.md").write_text("\n\n".join(f"Router tip {n}" for n in range(8)))
+    monkeypatch.setattr(app, "embed", lambda t: [[1.0]] * len(t))
+    for extra, count in ([], 5), (["--top", "7"], 7):
+        monkeypatch.setattr("sys.argv", ["search.py", str(tmp_path), "router", *extra])
+        app.main()
+        assert capsys.readouterr().out.count("a.md") == count
+    monkeypatch.setattr("sys.argv", ["search.py", str(tmp_path), "router", "--top", "0"])
+    with pytest.raises(ValueError):
+        app.main()

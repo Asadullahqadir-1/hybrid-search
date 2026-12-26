@@ -1,4 +1,4 @@
-"""Usage: python search.py FOLDER "your question" """
+"""Usage: python search.py FOLDER "your question" [--top 10]"""
 import hashlib
 import json
 import math
@@ -94,15 +94,20 @@ def embed_with_cache(texts: list[str], cache_file: Path) -> list[list[float]]:
 
 
 def main():
-    if len(sys.argv) != 3:
+    args = sys.argv[1:]
+    if len(args) not in (2, 4) or (len(args) == 4 and args[2] != "--top"):
         sys.exit(__doc__)
-    folder, query = Path(sys.argv[1]), sys.argv[2]
+    folder, query, top = Path(args[0]), args[1], args[3] if len(args) == 4 else "5"
+    if not top.isdecimal() or int(top) < 1:
+        raise ValueError("--top must be a number, 1 or more.")
+    if not query.strip():
+        raise ValueError("Type a question.")
     passages = load(folder)
     if not passages:
         raise ValueError("No .txt or .md files with text were found there.")
     texts = [t for _, t in passages]
     vectors = embed_with_cache(texts, folder / ".search-cache.json")
-    for rank, i in enumerate(search(texts, vectors, query, embed(["search_query: " + query])[0]), 1):
+    for rank, i in enumerate(search(texts, vectors, query, embed(["search_query: " + query])[0], int(top)), 1):
         print(f"{rank}. {passages[i][0]}\n   {texts[i][:300]}\n")
 
 

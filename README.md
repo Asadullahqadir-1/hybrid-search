@@ -18,6 +18,7 @@ pip install -r requirements.txt
 
 ```
 python search.py ./notes "how do I reset the router"
+python search.py ./notes "how do I reset the router" --top 10
 ```
 
 ## How it works
