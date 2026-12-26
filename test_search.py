@@ -49,3 +49,10 @@ def test_a_damaged_cache_is_rebuilt(tmp_path, monkeypatch):
     monkeypatch.setattr(app, "embed", lambda t: pytest.fail("the cache should be used"))
     assert embed_with_cache(["x"], cache) == [[1.0]]
     assert [f.name for f in tmp_path.iterdir()] == ["c.json"]
+
+
+def test_hidden_and_downloaded_folders_are_not_searched(tmp_path):
+    for name in ("notes.md", "MORE.TXT", ".venv/licence.txt", "web/node_modules/lib/readme.md", ".hidden.md"):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text("text")
+    assert sorted(name for name, _ in load(tmp_path)) == ["MORE.TXT", "notes.md"]

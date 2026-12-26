@@ -62,10 +62,15 @@ def search(texts: list[str], vectors: list[list[float]], query: str, query_vecto
     return fuse([by_word, by_meaning])[:top]
 
 
+def skipped(path: Path) -> bool:
+    """Hidden folders such as .git and .venv, and node_modules, hold other people's files, not your notes."""
+    return any(part.startswith(".") or part == "node_modules" for part in path.parts)
+
+
 def load(folder: Path) -> list[tuple[str, str]]:
     """Every paragraph of every .txt and .md file, with its file name."""
     return [(str(path.relative_to(folder)), " ".join(part.split()))
-            for path in sorted(folder.rglob("*")) if path.suffix in (".txt", ".md") and path.is_file()
+            for path in sorted(folder.rglob("*")) if path.suffix.lower() in (".txt", ".md") and path.is_file() and not skipped(path.relative_to(folder))
             for part in re.split(r"\n\s*\n", path.read_text(encoding="utf-8", errors="replace")) if part.strip()]
 
 
