@@ -67,11 +67,23 @@ def skipped(path: Path) -> bool:
     return any(part.startswith(".") or part == "node_modules" for part in path.parts)
 
 
+def passages(text: str) -> list[str]:
+    """The paragraphs of a file, each with the headings right above it. A heading alone answers nothing."""
+    result, headings = [], []
+    for paragraph in filter(None, (p.strip() for p in re.split(r"\n\s*\n", text))):
+        headings.append(" ".join(paragraph.split()))
+        if not all(re.match(r"#{1,6}\s", line) for line in paragraph.splitlines()):
+            result.append(" ".join(headings))
+            headings = []
+    return result + ([" ".join(headings)] if headings else [])
+
+
 def load(folder: Path) -> list[tuple[str, str]]:
     """Every paragraph of every .txt and .md file, with its file name."""
-    return [(str(path.relative_to(folder)), " ".join(part.split()))
-            for path in sorted(folder.rglob("*")) if path.suffix.lower() in (".txt", ".md") and path.is_file() and not skipped(path.relative_to(folder))
-            for part in re.split(r"\n\s*\n", path.read_text(encoding="utf-8", errors="replace")) if part.strip()]
+    return [(str(path.relative_to(folder)), text)
+            for path in sorted(folder.rglob("*"))
+            if path.suffix.lower() in (".txt", ".md") and path.is_file() and not skipped(path.relative_to(folder))
+            for text in passages(path.read_text(encoding="utf-8", errors="replace"))]
 
 
 def embed_with_cache(texts: list[str], cache_file: Path) -> list[list[float]]:
