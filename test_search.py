@@ -87,3 +87,19 @@ def test_words_only_needs_no_model(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr("sys.argv", ["search.py", str(tmp_path), "zebra", "--words"])
     app.main()
     assert "Nothing found" in capsys.readouterr().out
+
+
+def test_a_search_can_be_limited_to_some_files(tmp_path, monkeypatch, capsys):
+    (tmp_path / "Router.md").write_text("reset one", encoding="utf-8")
+    (tmp_path / "printer.md").write_text("reset two", encoding="utf-8")
+    embedded = []
+    monkeypatch.setattr(app, "embed", lambda texts: embedded.extend(texts) or [[1.0, 0.0] for _ in texts])
+    for extra in ([], ["--words"]):
+        monkeypatch.setattr("sys.argv", ["search.py", str(tmp_path), "reset", "--in", "router", "--top", "3", *extra])
+        app.main()
+        out = capsys.readouterr().out
+        assert "reset one" in out and "reset two" not in out
+    assert "search_document: reset two" in embedded  # the cache still covers every file
+    monkeypatch.setattr("sys.argv", ["search.py", str(tmp_path), "reset", "--in", "zebra"])
+    with pytest.raises(ValueError, match="No file has 'zebra'"):
+        app.main()
