@@ -68,3 +68,8 @@ def test_top_sets_the_number_of_results(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr("sys.argv", ["search.py", str(tmp_path), "router", "--top", "0"])
     with pytest.raises(ValueError):
         app.main()
+
+
+def test_a_heading_is_kept_with_the_text_below_it(tmp_path):
+    (tmp_path / "a.md").write_text("# Router\n\nHold the\nbutton.\n\nWait.")
+    assert load(tmp_path) == [("a.md", "# Router Hold the button."), ("a.md", "Wait.")]
