@@ -1,4 +1,4 @@
-"""Usage: python search.py FOLDER "your question" [--top 10] [--words] [--in router]
+"""Usage: python search.py FOLDER "your question" [--top 10] [--words] [--in router] [--json]
 --words searches by keywords only: quick, and it needs no model.
 Put "two words" in double quotes inside the question to find only text with exactly those words.
 Write -word in the question to leave out text with that word.
@@ -143,7 +143,8 @@ def embed_with_cache(texts: list[str], cache_file: Path) -> list[list[float]]:
 
 def main():
     by_words_only = "--words" in sys.argv[2:]
-    args = [a for a in sys.argv[1:] if a != "--words"]
+    as_json = "--json" in sys.argv[2:]
+    args = [a for a in sys.argv[1:] if a not in ("--words", "--json")]
     part = ""
     if "--in" in args[2:-1]:
         at = args.index("--in", 2)
@@ -166,7 +167,7 @@ def main():
             raise ValueError(f"No file has '{part}' in its name.")
     passages = [p for p in passages if has_all(p[1], phrases(query)) and not banned & set(words(p[1]))]
     if not passages:
-        print("Nothing found. The quotes or the words with a minus leave out everything.")
+        print("[]" if as_json else "Nothing found. The quotes or the words with a minus leave out everything.")
         return
     texts = [t for _, t in passages]
     if by_words_only:
@@ -175,6 +176,10 @@ def main():
         known = dict(zip(every, embed_with_cache(every, folder / ".search-cache.json")))
         vectors = [known[t] for t in texts]
         found = search(texts, vectors, query, embed(["search_query: " + query])[0], int(top))
+    if as_json:
+        print(json.dumps([{"file": passages[i][0], "line": line_of(folder, passages[i][0], texts[i]), "text": texts[i]}
+                          for i in found], indent=2, ensure_ascii=False))
+        return
     if not found:
         print("Nothing found. Try other words.")
     for rank, i in enumerate(found, 1):

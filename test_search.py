@@ -135,3 +135,12 @@ def test_other_kinds_of_notes_are_read(tmp_path):
     for name in ("a.rst", "b.ORG", "c.markdown", "d.pdf"):
         (tmp_path / name).write_text(name)
     assert [name for name, _ in load(tmp_path)] == ["a.rst", "b.ORG", "c.markdown"]
+
+
+def test_results_as_json(tmp_path, monkeypatch, capsys):
+    import json
+    (tmp_path / "a.md").write_text("One.\n\nReset the router.")
+    for query, expected in (("router", [{"file": "a.md", "line": 3, "text": "Reset the router."}]), ("zebra", []), ('"no such"', [])):
+        monkeypatch.setattr("sys.argv", ["search.py", str(tmp_path), query, "--words", "--json"])
+        app.main()
+        assert json.loads(capsys.readouterr().out) == expected

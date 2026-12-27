@@ -26,6 +26,8 @@ python search.py ./notes "error -printer"          # leaves out text about the p
 python search.py ./notes "reset" --in router      # only files with "router" in the name
 ```
 
+Add `--json` to use the results in another program.
+
 ## How it works
 
 1. Files are split into paragraphs, and each is turned into a vector by a local model.
