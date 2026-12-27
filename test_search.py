@@ -113,3 +113,10 @@ def test_accents_and_vowel_marks_make_no_difference():
 def test_results_say_on_which_line_they_start(tmp_path):
     (tmp_path / "a.md").write_text("# Router\n\nFirst part.\n\n\nReset the\nrouter now.\n")
     assert [app.line_of(tmp_path, *p) for p in load(tmp_path)] == [1, 6]
+
+
+def test_quoted_phrases_must_be_present(tmp_path, monkeypatch, capsys):
+    (tmp_path / "a.md").write_text("Hold the Reset  button.\n\nThe button does a reset.")
+    run = lambda query: (monkeypatch.setattr("sys.argv", ["search.py", str(tmp_path), query, "--words"]), app.main(), capsys.readouterr().out)[2]
+    assert "Hold" in run('"reset button"') and "does a reset" not in run('"reset button"')
+    assert "Nothing found with exactly" in run('"button reset"')

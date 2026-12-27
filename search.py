@@ -1,5 +1,6 @@
 """Usage: python search.py FOLDER "your question" [--top 10] [--words] [--in router]
 --words searches by keywords only: quick, and it needs no model.
+Put "two words" in double quotes inside the question to find only text with exactly those words.
 --in searches only files with this text in their name or folder."""
 import hashlib
 import json
@@ -41,6 +42,16 @@ class BM25:
                     score += idf * tf * (self.k1 + 1) / (tf + self.k1 * (1 - self.b + self.b * length / self.average))
             result.append(score)
         return result
+
+
+def phrases(query: str) -> list[list[str]]:
+    return [found for phrase in re.findall(r'"([^"]+)"', query) if (found := words(phrase))]
+
+
+def has_all(text: str, wanted: list[list[str]]) -> bool:
+    """True if every phrase is in the text, word for word."""
+    joined = f" {' '.join(words(text))} "
+    return all(f" {' '.join(phrase)} " in joined for phrase in wanted)
 
 
 def cosine(a: list[float], b: list[float]) -> float:
@@ -142,6 +153,10 @@ def main():
         passages = [p for p in passages if part in p[0].lower()]
         if not passages:
             raise ValueError(f"No file has '{part}' in its name.")
+    passages = [p for p in passages if has_all(p[1], phrases(query))]
+    if not passages:
+        print("Nothing found with exactly those words.")
+        return
     texts = [t for _, t in passages]
     if by_words_only:
         found = ranking(BM25(texts).scores(query), minimum=0)[:int(top)]
