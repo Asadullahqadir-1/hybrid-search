@@ -85,6 +85,9 @@ def search(texts: list[str], vectors: list[list[float]], query: str, query_vecto
     return fuse([by_word, by_meaning])[:top]
 
 
+TYPES = (".txt", ".md", ".markdown", ".rst", ".org")
+
+
 def skipped(path: Path) -> bool:
     """Hidden folders such as .git and .venv, and node_modules, hold other people's files, not your notes."""
     return any(part.startswith(".") or part == "node_modules" for part in path.parts)
@@ -112,10 +115,10 @@ def line_of(folder: Path, name: str, passage: str) -> int:
 
 
 def load(folder: Path) -> list[tuple[str, str]]:
-    """Every paragraph of every .txt and .md file, with its file name."""
+    """Every paragraph of every note, with its file name."""
     return [(str(path.relative_to(folder)), text)
             for path in sorted(folder.rglob("*"))
-            if path.suffix.lower() in (".txt", ".md") and path.is_file() and not skipped(path.relative_to(folder))
+            if path.suffix.lower() in TYPES and path.is_file() and not skipped(path.relative_to(folder))
             for text in passages(path.read_text(encoding="utf-8", errors="replace"))]
 
 
@@ -155,7 +158,7 @@ def main():
         raise ValueError("Type a question.")
     passages = load(folder)
     if not passages:
-        raise ValueError("No .txt or .md files with text were found there.")
+        raise ValueError(f"No files with text were found there. Their names must end in {', '.join(TYPES)}.")
     every = [t for _, t in passages]  # the cache always covers the whole folder, so --in does not empty it
     if part:
         passages = [p for p in passages if part in p[0].lower()]

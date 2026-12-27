@@ -35,6 +35,7 @@ python search.py ./notes "reset" --in router      # only files with "router" in 
 
 ## Limits
 
+- It reads `.txt`, `.md`, `.markdown`, `.rst` and `.org` files.
 - Built for a folder of notes, not millions of documents: every passage is compared.
 - It writes a cache file, `.search-cache.json`, in the folder you search.
 - The automated tests (`pytest`) use a stand-in for the model. Answer quality with a real model

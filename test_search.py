@@ -129,3 +129,9 @@ def test_words_with_a_minus_are_left_out(tmp_path, monkeypatch, capsys):
     app.main()
     out = capsys.readouterr().out
     assert "router" in out and "printer" not in out
+
+
+def test_other_kinds_of_notes_are_read(tmp_path):
+    for name in ("a.rst", "b.ORG", "c.markdown", "d.pdf"):
+        (tmp_path / name).write_text(name)
+    assert [name for name, _ in load(tmp_path)] == ["a.rst", "b.ORG", "c.markdown"]
