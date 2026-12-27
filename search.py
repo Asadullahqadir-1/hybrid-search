@@ -83,6 +83,16 @@ def passages(text: str) -> list[str]:
     return result + ([" ".join(headings)] if headings else [])
 
 
+def line_of(folder: Path, name: str, passage: str) -> int:
+    """The line where a passage starts, so you can go straight to it."""
+    lines = (folder / name).read_text(encoding="utf-8", errors="replace").splitlines()
+    wanted = passage.split()
+    for number, line in enumerate(lines, 1):
+        if line.strip() and " ".join(" ".join(lines[number - 1:]).split()[:len(wanted)]) == " ".join(wanted):
+            return number
+    return 1
+
+
 def load(folder: Path) -> list[tuple[str, str]]:
     """Every paragraph of every .txt and .md file, with its file name."""
     return [(str(path.relative_to(folder)), text)
@@ -142,7 +152,7 @@ def main():
     if not found:
         print("Nothing found. Try other words.")
     for rank, i in enumerate(found, 1):
-        print(f"{rank}. {passages[i][0]}\n   {texts[i][:300]}\n")
+        print(f"{rank}. {passages[i][0]}:{line_of(folder, passages[i][0], texts[i])}\n   {texts[i][:300]}\n")
 
 
 if __name__ == "__main__":

@@ -108,3 +108,8 @@ def test_a_search_can_be_limited_to_some_files(tmp_path, monkeypatch, capsys):
 def test_accents_and_vowel_marks_make_no_difference():
     assert app.words("Café Zürich") == app.words("cafe zurich") == ["cafe", "zurich"]
     assert app.words("کِتاب") == app.words("کتاب")
+
+
+def test_results_say_on_which_line_they_start(tmp_path):
+    (tmp_path / "a.md").write_text("# Router\n\nFirst part.\n\n\nReset the\nrouter now.\n")
+    assert [app.line_of(tmp_path, *p) for p in load(tmp_path)] == [1, 6]
