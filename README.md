@@ -22,6 +22,7 @@ python search.py example-notes "my internet is slow"
 python search.py ./notes "how do I reset the router"
 python search.py ./notes "how do I reset the router" --top 10
 python search.py ./notes 'the "reset button"'      # only text with exactly these two words
+python search.py ./notes "error -printer"          # leaves out text about the printer
 python search.py ./notes "reset" --in router      # only files with "router" in the name
 ```
 

@@ -119,4 +119,13 @@ def test_quoted_phrases_must_be_present(tmp_path, monkeypatch, capsys):
     (tmp_path / "a.md").write_text("Hold the Reset  button.\n\nThe button does a reset.")
     run = lambda query: (monkeypatch.setattr("sys.argv", ["search.py", str(tmp_path), query, "--words"]), app.main(), capsys.readouterr().out)[2]
     assert "Hold" in run('"reset button"') and "does a reset" not in run('"reset button"')
-    assert "Nothing found with exactly" in run('"button reset"')
+    assert "Nothing found" in run('"button reset"')
+
+
+def test_words_with_a_minus_are_left_out(tmp_path, monkeypatch, capsys):
+    assert app.unwanted("error E-204 -printer -Café") == ("error E-204", {"printer", "cafe"})
+    (tmp_path / "a.md").write_text("Error in the printer.\n\nError in the router.")
+    monkeypatch.setattr("sys.argv", ["search.py", str(tmp_path), "error -printer", "--words"])
+    app.main()
+    out = capsys.readouterr().out
+    assert "router" in out and "printer" not in out

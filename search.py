@@ -1,6 +1,7 @@
 """Usage: python search.py FOLDER "your question" [--top 10] [--words] [--in router]
 --words searches by keywords only: quick, and it needs no model.
 Put "two words" in double quotes inside the question to find only text with exactly those words.
+Write -word in the question to leave out text with that word.
 --in searches only files with this text in their name or folder."""
 import hashlib
 import json
@@ -52,6 +53,12 @@ def has_all(text: str, wanted: list[list[str]]) -> bool:
     """True if every phrase is in the text, word for word."""
     joined = f" {' '.join(words(text))} "
     return all(f" {' '.join(phrase)} " in joined for phrase in wanted)
+
+
+def unwanted(query: str) -> tuple[str, set[str]]:
+    """Take words such as -printer out of the question. The hyphen in "E-204" is left alone."""
+    out = re.findall(r"(?<!\S)-(\w+)", query)
+    return re.sub(r"(?<!\S)-\w+", " ", query).strip(), {w for word in out for w in words(word)}
 
 
 def cosine(a: list[float], b: list[float]) -> float:
@@ -143,6 +150,7 @@ def main():
     folder, query, top = Path(args[0]), args[1], args[3] if len(args) == 4 else "5"
     if not top.isdecimal() or int(top) < 1:
         raise ValueError("--top must be a number, 1 or more.")
+    query, banned = unwanted(query)
     if not query.strip():
         raise ValueError("Type a question.")
     passages = load(folder)
@@ -153,9 +161,9 @@ def main():
         passages = [p for p in passages if part in p[0].lower()]
         if not passages:
             raise ValueError(f"No file has '{part}' in its name.")
-    passages = [p for p in passages if has_all(p[1], phrases(query))]
+    passages = [p for p in passages if has_all(p[1], phrases(query)) and not banned & set(words(p[1]))]
     if not passages:
-        print("Nothing found with exactly those words.")
+        print("Nothing found. The quotes or the words with a minus leave out everything.")
         return
     texts = [t for _, t in passages]
     if by_words_only:
