@@ -7,6 +7,7 @@ import math
 import os
 import re
 import sys
+import unicodedata
 from collections import Counter
 from pathlib import Path
 
@@ -14,7 +15,9 @@ from llm import embed, embed_model, run_cli
 
 
 def words(text: str) -> list[str]:
-    return re.findall(r"\w+", text.lower())
+    """Lower case and without accents, so that "cafe" finds "café". Arabic and Urdu vowel marks are ignored too."""
+    plain = "".join(c for c in unicodedata.normalize("NFKD", text.lower()) if not unicodedata.combining(c))
+    return re.findall(r"\w+", plain)
 
 
 class BM25:

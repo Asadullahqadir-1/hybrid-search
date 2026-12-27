@@ -103,3 +103,8 @@ def test_a_search_can_be_limited_to_some_files(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr("sys.argv", ["search.py", str(tmp_path), "reset", "--in", "zebra"])
     with pytest.raises(ValueError, match="No file has 'zebra'"):
         app.main()
+
+
+def test_accents_and_vowel_marks_make_no_difference():
+    assert app.words("Café Zürich") == app.words("cafe zurich") == ["cafe", "zurich"]
+    assert app.words("کِتاب") == app.words("کتاب")
