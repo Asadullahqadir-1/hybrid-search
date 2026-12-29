@@ -144,3 +144,17 @@ def test_results_as_json(tmp_path, monkeypatch, capsys):
         monkeypatch.setattr("sys.argv", ["search.py", str(tmp_path), query, "--words", "--json"])
         app.main()
         assert json.loads(capsys.readouterr().out) == expected
+
+
+def test_only_recent_files(tmp_path, monkeypatch, capsys):
+    import os
+    import time
+    for name in ("old.md", "new.md"):
+        (tmp_path / name).write_text("reset the router", encoding="utf-8")
+    long_ago = time.time() - 30 * 86_400
+    os.utime(tmp_path / "old.md", (long_ago, long_ago))
+    import search as app
+    monkeypatch.setattr("sys.argv", ["search.py", str(tmp_path), "router", "--words", "--days", "7"])
+    app.main()
+    out = capsys.readouterr().out
+    assert "new.md" in out and "old.md" not in out

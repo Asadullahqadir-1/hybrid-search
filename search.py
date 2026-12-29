@@ -2,13 +2,15 @@
 --words searches by keywords only: quick, and it needs no model.
 Put "two words" in double quotes inside the question to find only text with exactly those words.
 Write -word in the question to leave out text with that word.
---in searches only files with this text in their name or folder."""
+--in searches only files with this text in their name or folder.
+--days 7 searches only files that changed in the last 7 days."""
 import hashlib
 import json
 import math
 import os
 import re
 import sys
+import time
 import unicodedata
 from collections import Counter
 from pathlib import Path
@@ -122,6 +124,10 @@ def load(folder: Path) -> list[tuple[str, str]]:
             for text in passages(path.read_text(encoding="utf-8", errors="replace"))]
 
 
+def changed_since(folder: Path, names: set[str], days: float, now: float) -> set[str]:
+    return {name for name in names if (folder / name).stat().st_mtime >= now - days * 86_400}
+
+
 def embed_with_cache(texts: list[str], cache_file: Path) -> list[list[float]]:
     """Unchanged paragraphs are not embedded again."""
     try:
@@ -149,6 +155,12 @@ def main():
     if "--in" in args[2:-1]:
         at = args.index("--in", 2)
         part, args = args[at + 1].lower(), args[:at] + args[at + 2:]
+    days = None
+    if "--days" in args[2:-1]:
+        at = args.index("--days", 2)
+        days, args = args[at + 1], args[:at] + args[at + 2:]
+        if not days.isdecimal() or int(days) < 1:
+            raise ValueError("--days must be a number, 1 or more.")
     if len(args) not in (2, 4) or (len(args) == 4 and args[2] != "--top"):
         sys.exit(__doc__)
     folder, query, top = Path(args[0]), args[1], args[3] if len(args) == 4 else "5"
@@ -165,6 +177,11 @@ def main():
         passages = [p for p in passages if part in p[0].lower()]
         if not passages:
             raise ValueError(f"No file has '{part}' in its name.")
+    if days:
+        fresh = changed_since(folder, {name for name, _ in passages}, int(days), time.time())
+        passages = [p for p in passages if p[0] in fresh]
+        if not passages:
+            raise ValueError(f"No file changed in the last {days} day(s).")
     passages = [p for p in passages if has_all(p[1], phrases(query)) and not banned & set(words(p[1]))]
     if not passages:
         print("[]" if as_json else "Nothing found. The quotes or the words with a minus leave out everything.")

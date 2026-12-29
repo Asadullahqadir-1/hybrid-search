@@ -27,6 +27,7 @@ python search.py ./notes "how do I reset the router" --top 10
 python search.py ./notes 'the "reset button"'      # only text with exactly these two words
 python search.py ./notes "error -printer"          # leaves out text about the printer
 python search.py ./notes "reset" --in router      # only files with "router" in the name
+python search.py ./notes "reset" --days 7         # only files changed in the last week
 ```
 
 Add `--json` to use the results in another program.
